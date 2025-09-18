@@ -507,7 +507,17 @@ CloudFormation do
     }
     template_data[:InstanceMarketOptions] = FnIf(:SpotEnabled, spot_options, Ref('AWS::NoValue'))
 
-    EC2_LaunchTemplate("LaunchTemplate#{az}") {
+    # Allow custom user data to be provided in the configuration
+  user_data = external_parameters.fetch(:user_data, {})
+  
+  # If user data is provided in the config, use it, otherwise use the default NAT user data
+  template_data[:UserData] = if user_data.any? && user_data[az.to_s]
+    FnBase64(user_data[az.to_s])
+  else
+    FnBase64(FnSub(nat_userdata))
+  end
+  
+  EC2_LaunchTemplate("LaunchTemplate#{az}") {
       Condition("CreateNatInstance#{az}")
       LaunchTemplateData(template_data)
       Metadata({
